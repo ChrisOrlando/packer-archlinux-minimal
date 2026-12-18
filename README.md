@@ -11,12 +11,15 @@ I had simplicity in mind when creating this box. It has the following features.
 - All space on / partition
 - No Swap
 - Only the base package group, a kernel, GRUB, OpenSSH and sudo; install base-devel yourself if you need it
-- No docs, man pages, translations, locale sources, UEFI GRUB files, or kernel drivers for hardware a VM doesn't have (sound, webcams/TV tuners, wireless, bluetooth, industrial sensors, InfiniBand). All of this is configured via `NoExtract` in `/etc/pacman.conf`: remove a pattern and reinstall the package (e.g. `pacman -S linux`) to get those files back
+- No docs, man pages, translations, locale sources, UEFI GRUB files, GObject introspection data, or kernel drivers for hardware a VM doesn't have (sound, webcams/TV tuners, wireless, bluetooth, industrial sensors, InfiniBand, physical GPUs, physical ethernet cards other than the ones VMs emulate, and the eBPF kernel headers). All of this is configured via `NoExtract` in `/etc/pacman.conf`: remove a pattern and reinstall the package (e.g. `pacman -S linux`) to get those files back
 - No pacman sync databases; run `pacman -Syu` before installing anything
 - OpenSSH installed and running
 - Root password locked; log in as `vagrant` (password `vagrant`, passwordless sudo)
 - UTC timezone and the `C.UTF-8` locale
 - Boots to `multi-user.target` with no GRUB menu delay; journal capped at 50 MB
+- Weekly `fstrim` so deleted files free space in the host's disk image, and weekly refresh of pacman's signing keys
+- 1% of the root filesystem reserved for root instead of the default 5%
+- The libvirt box asks Vagrant for KVM, even if it was built under emulation
 - VirtualBox Guest Additions (virtualbox box) or QEMU guest agent (libvirt box) installed
 
 Requirements
@@ -41,6 +44,15 @@ On a host without KVM (such as an Apple Silicon Mac) the QEMU build has to fully
 ~~~
 $ brew install hashicorp/tap/packer qemu
 $ ./build.sh -only=qemu.archlinux -var qemu_accelerator=tcg
+~~~
+
+To check a built libvirt box without Vagrant, run `./test.sh` (needs QEMU). It boots the box from a throwaway overlay, logs in as `vagrant` with Vagrant's insecure ed25519 key, and checks sudo, networking, pacman and the box's settings.
+
+Using the box
+-------------
+If `pacman -Syu` fails with signature errors on a box that has been sitting around, its signing keys are out of date. Refresh them first:
+~~~
+$ sudo pacman -Sy archlinux-keyring && sudo pacman -Su
 ~~~
 
 The latest ISO is fetched from `https://geo.mirror.pkgbuild.com/iso/latest` and verified against its `sha256sums.txt`. Use a different mirror with `./build.sh -var mirror_url=https://example.com/archlinux/iso/latest`.

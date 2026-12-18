@@ -13,8 +13,8 @@ until systemctl is-active --quiet pacman-init.service; do sleep 1; done
 # one bootable linux partition spanning the whole disk (MBR)
 echo 'type=83, bootable' | sfdisk -q --label dos "$DISK"
 
-# format partition ext4
-mkfs.ext4 -F "$PARTITION"
+# format partition ext4, reserving 1% for root instead of 5% (1 GB of 20 GB)
+mkfs.ext4 -F -m 1 "$PARTITION"
 
 # mount partition
 mount "$PARTITION" /mnt
@@ -40,6 +40,25 @@ NOEXTRACT_PATHS=(
   'usr/lib/modules/*/kernel/net/bluetooth/*'
   'usr/lib/modules/*/kernel/drivers/iio/*'
   'usr/lib/modules/*/kernel/drivers/infiniband/*'
+  # GPU drivers for physical graphics cards; the VirtualBox, VMware, virtio
+  # and simple framebuffer drivers stay
+  'usr/lib/modules/*/kernel/drivers/gpu/drm/amd/*'
+  'usr/lib/modules/*/kernel/drivers/gpu/drm/radeon/*'
+  'usr/lib/modules/*/kernel/drivers/gpu/drm/i915/*'
+  'usr/lib/modules/*/kernel/drivers/gpu/drm/xe/*'
+  'usr/lib/modules/*/kernel/drivers/gpu/drm/nouveau/*'
+  # kernel headers for eBPF tracing tools
+  'usr/lib/modules/*/kernel/kernel/kheaders.ko*'
+  # ethernet drivers, except the NICs QEMU and VirtualBox emulate (virtio_net
+  # lives outside this directory); later ! patterns override earlier ones
+  'usr/lib/modules/*/kernel/drivers/net/ethernet/*'
+  '!usr/lib/modules/*/kernel/drivers/net/ethernet/intel/e1000/*'
+  '!usr/lib/modules/*/kernel/drivers/net/ethernet/intel/e1000e/*'
+  '!usr/lib/modules/*/kernel/drivers/net/ethernet/amd/pcnet32.ko*'
+  '!usr/lib/modules/*/kernel/drivers/net/ethernet/realtek/8139cp.ko*'
+  '!usr/lib/modules/*/kernel/drivers/net/ethernet/realtek/8139too.ko*'
+  # GObject introspection data, only used for development
+  'usr/share/gir-1.0/*'
 )
 NOEXTRACT="NoExtract = ${NOEXTRACT_PATHS[*]}"
 sed -i "/^\[options\]/a ${NOEXTRACT}" /etc/pacman.conf
@@ -97,7 +116,11 @@ NETWORK
 ln -sf /run/systemd/resolve/stub-resolv.conf /mnt/etc/resolv.conf
 
 # enable services
-arch-chroot /mnt systemctl enable sshd.service systemd-networkd.service systemd-resolved.service
+# fstrim.timer hands deleted blocks back to the host's disk image weekly, and
+# the keyring timer refreshes pacman's signing keys so an old box can still
+# upgrade
+arch-chroot /mnt systemctl enable sshd.service systemd-networkd.service systemd-resolved.service \
+  fstrim.timer archlinux-keyring-wkd-sync.timer
 
 # unmount /mnt
 umount -R /mnt

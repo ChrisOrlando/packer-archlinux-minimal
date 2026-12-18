@@ -99,5 +99,8 @@ build {
   post-processor "vagrant" {
     output       = "archlinux-{{ .Provider }}.box"
     architecture = "amd64"
+    # packer writes libvirt.driver from the build's accelerator; make sure a
+    # box built under emulation still runs with KVM
+    vagrantfile_template = "Vagrantfile.template"
   }
 }
