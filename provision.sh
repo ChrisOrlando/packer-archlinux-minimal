@@ -46,8 +46,9 @@ passwd -l root
 truncate -s 0 /etc/machine-id
 rm -f /etc/ssh/ssh_host_*
 
-# drop the package cache and build-time logs
-rm -f /var/cache/pacman/pkg/*
+# drop the package cache, the sync databases (run pacman -Syu first) and
+# build-time logs
+rm -f /var/cache/pacman/pkg/* /var/lib/pacman/sync/*
 journalctl --rotate --quiet
 journalctl --vacuum-time=1s --quiet
 
