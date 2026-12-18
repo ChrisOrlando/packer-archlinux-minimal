@@ -1,0 +1,7 @@
+Vagrant.configure("2") do |config|
+  # a box built with -var qemu_accelerator=tcg would otherwise run under full
+  # emulation everywhere; override in your own Vagrantfile if KVM isn't there
+  config.vm.provider :libvirt do |libvirt|
+    libvirt.driver = "kvm"
+  end
+end
