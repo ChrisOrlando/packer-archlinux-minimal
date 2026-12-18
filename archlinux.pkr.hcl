@@ -20,16 +20,11 @@ variable "mirror_url" {
   default = "https://geo.mirror.pkgbuild.com/iso/latest"
 }
 
-# How long to wait after the ISO boot menu for the live environment's root shell.
-variable "shell_wait" {
-  type    = string
-  default = "60s"
-}
-
 locals {
+  # edit the ISO's boot entry to add archiso's script= option, which downloads
+  # and runs install.sh as soon as the live environment's network is up
   boot_command = [
-    "<enter><wait${var.shell_wait}>",
-    "curl -sf http://{{ .HTTPIP }}:{{ .HTTPPort }}/install.sh | bash<enter>"
+    "<tab> script=http://{{ .HTTPIP }}:{{ .HTTPPort }}/install.sh<enter>"
   ]
 }
 

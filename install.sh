@@ -5,7 +5,9 @@ set -euo pipefail
 DISK=$(lsblk -dnpo NAME,TYPE | awk '$2 == "disk" && $1 ~ /\/(sd|vd)a$/ {print $1; exit}')
 PARTITION="${DISK}1"
 
-# wait for the live ISO to finish initializing the pacman keyring
+# archiso runs this script (from the script= boot option) once the network is
+# up, possibly before other services finish. wait for the live ISO to
+# initialize the pacman keyring
 until systemctl is-active --quiet pacman-init.service; do sleep 1; done
 
 # one bootable linux partition spanning the whole disk (MBR)
@@ -17,14 +19,40 @@ mkfs.ext4 -F "$PARTITION"
 # mount partition
 mount "$PARTITION" /mnt
 
-# skip docs, man pages and translations; the box has no man-db to read them
-# anyway. applied to the live ISO for pacstrap and to the target for later
-# installs and upgrades.
-NOEXTRACT='NoExtract = usr/share/doc/* usr/share/man/* usr/share/info/* usr/share/gtk-doc/* usr/share/help/* usr/share/locale/* !usr/share/locale/locale.alias'
+# files a headless VM box doesn't need. applied to the live ISO for pacstrap
+# and to the target for later installs and upgrades.
+NOEXTRACT_PATHS=(
+  # docs, man pages and translations; the box has no man-db to read them
+  'usr/share/doc/*' 'usr/share/man/*' 'usr/share/info/*' 'usr/share/gtk-doc/*'
+  'usr/share/help/*' 'usr/share/locale/*' '!usr/share/locale/locale.alias'
+  # locale sources for locale-gen; C.UTF-8 is built into glibc
+  'usr/share/i18n/*'
+  # GRUB's UEFI platforms; the box boots with BIOS
+  'usr/lib/grub/x86_64-efi/*' 'usr/lib/grub/i386-efi/*'
+  # kernel drivers for hardware a VM doesn't have: sound, webcams/TV tuners,
+  # wireless, bluetooth, industrial sensors and infiniband
+  'usr/lib/modules/*/kernel/sound/*'
+  'usr/lib/modules/*/kernel/drivers/media/*'
+  'usr/lib/modules/*/kernel/drivers/net/wireless/*'
+  'usr/lib/modules/*/kernel/net/wireless/*'
+  'usr/lib/modules/*/kernel/net/mac80211/*'
+  'usr/lib/modules/*/kernel/drivers/bluetooth/*'
+  'usr/lib/modules/*/kernel/net/bluetooth/*'
+  'usr/lib/modules/*/kernel/drivers/iio/*'
+  'usr/lib/modules/*/kernel/drivers/infiniband/*'
+)
+NOEXTRACT="NoExtract = ${NOEXTRACT_PATHS[*]}"
 sed -i "/^\[options\]/a ${NOEXTRACT}" /etc/pacman.conf
 
 # install arch (the base group no longer includes a kernel)
-pacstrap -K /mnt base linux grub openssh
+# retry: a slow mirror can time out mid-download, and packages that already
+# arrived stay in the cache for the next attempt
+for attempt in 1 2 3; do
+  pacstrap -K /mnt base linux grub openssh && break
+  [ "$attempt" -lt 3 ] || exit 1
+  echo "pacstrap failed (attempt $attempt), retrying..." >&2
+  sleep 10
+done
 sed -i "/^\[options\]/a ${NOEXTRACT}" /mnt/etc/pacman.conf
 
 # generate fstab
@@ -43,6 +71,13 @@ arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg
 # needs generating
 ln -sf /usr/share/zoneinfo/UTC /mnt/etc/localtime
 echo 'LANG=C.UTF-8' > /mnt/etc/locale.conf
+
+# no desktop, so boot to the multi-user target
+arch-chroot /mnt systemctl set-default multi-user.target
+
+# keep the journal from growing without bound on a small VM
+mkdir -p /mnt/etc/systemd/journald.conf.d
+printf '[Journal]\nSystemMaxUse=50M\n' > /mnt/etc/systemd/journald.conf.d/size.conf
 
 # set root password (provisioning locks it again)
 echo "root:vagrant" | arch-chroot /mnt chpasswd
