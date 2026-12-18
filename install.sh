@@ -39,7 +39,12 @@ sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' /mnt/etc/default/grub
 # set up grub config
 arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg
 
-# set root password
+# UTC clock and the C.UTF-8 locale, which glibc has built in, so nothing
+# needs generating
+ln -sf /usr/share/zoneinfo/UTC /mnt/etc/localtime
+echo 'LANG=C.UTF-8' > /mnt/etc/locale.conf
+
+# set root password (provisioning locks it again)
 echo "root:vagrant" | arch-chroot /mnt chpasswd
 
 # allow root login over ssh (needed until provisioning creates the vagrant user)

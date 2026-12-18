@@ -36,8 +36,10 @@ case "${PACKER_BUILDER_TYPE:-}" in
     ;;
 esac
 
-# disable root ssh login now that the vagrant user exists
+# disable root ssh login and lock root's password now that the vagrant user
+# exists; use sudo for root access
 rm -f /etc/ssh/sshd_config.d/10-root-login.conf
+passwd -l root
 
 # give each VM made from the box its own machine-id (also used for its DHCP
 # client id) and SSH host keys; both are regenerated on first boot

@@ -7,12 +7,14 @@ Features
 --------
 
 I had simplicity in mind when creating this box. It has the following features.
-- Always up to date
+- Built from the latest Arch ISO and packages each time you run `./build.sh`
 - All space on / partition
 - No Swap
 - Only the base package group, a kernel, GRUB, OpenSSH and sudo; install base-devel yourself if you need it
 - No docs, man pages or translations (configured via `NoExtract` in `/etc/pacman.conf`)
 - OpenSSH installed and running
+- Root password locked; log in as `vagrant` (password `vagrant`, passwordless sudo)
+- UTC timezone and the `C.UTF-8` locale
 - VirtualBox Guest Additions (virtualbox box) or QEMU guest agent (libvirt box) installed
 
 Requirements
