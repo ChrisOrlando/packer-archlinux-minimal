@@ -1,0 +1,29 @@
+name: lint
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: hashicorp/setup-packer@v3
+
+      - name: packer init
+        run: packer init .
+
+      - name: packer fmt
+        run: packer fmt -check -diff .
+
+      - name: packer validate
+        run: packer validate .
+
+      - name: shellcheck
+        run: shellcheck *.sh
