@@ -1,15 +1,15 @@
 packer {
   required_plugins {
     virtualbox = {
-      version = ">= 1.1.0"
+      version = ">= 1.1.5"
       source  = "github.com/hashicorp/virtualbox"
     }
     qemu = {
-      version = ">= 1.1.0"
+      version = ">= 1.1.7"
       source  = "github.com/hashicorp/qemu"
     }
     vagrant = {
-      version = ">= 1.1.0"
+      version = ">= 1.1.7"
       source  = "github.com/hashicorp/vagrant"
     }
   }

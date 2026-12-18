@@ -33,6 +33,9 @@ genfstab -U /mnt >> /mnt/etc/fstab
 # write MBR
 arch-chroot /mnt grub-install --target=i386-pc "$DISK"
 
+# boot straight into the default entry instead of waiting at the menu
+sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' /mnt/etc/default/grub
+
 # set up grub config
 arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg
 
